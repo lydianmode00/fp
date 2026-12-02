@@ -2099,6 +2099,86 @@ volumes:
         </ol>
         <a class="button button-primary" href="mailto:lydia.garceran@colegiomiralmonte.es?subject=SOM-UT2-Tarea 8 - Docker">Enviar actividades por correo</a>
     </details>
+                <h3><em>04. </em>Interconexión</h3>
+                <p>Una máquina virtual no se conecta a la red mediante una tarjeta física propia. VirtualBox le presenta una o varias <em>interfaces de red virtuales</em> (como si fueran tarjetas Ethernet) y conecta cada una a una red distinta según el modo elegido. El sistema operativo invitado ve una tarjeta de red con su dirección MAC; después, necesita un controlador y una configuración IP, que puede obtener automáticamente mediante DHCP o establecerse manualmente.</p>
+                <p>El modo de conexión determina quién puede alcanzar a la máquina virtual y a quién puede alcanzar esta. No sustituye al cortafuegos del sistema invitado: aunque una red permita la comunicación, las reglas del cortafuegos y los servicios que estén escuchando también influyen en que una conexión funcione.</p>
+
+                <h4>NAT</h4>
+                <p>En el modo <em>NAT</em> (traducción de direcciones de red), VirtualBox actúa como intermediario entre la máquina invitada y la red exterior. La invitada recibe una dirección de una red privada y puede iniciar conexiones hacia Internet o hacia otros destinos accesibles desde el anfitrión. VirtualBox traduce esas conexiones para que salgan usando la conectividad del anfitrión. Por eso, suele ser el modo más sencillo para que una máquina virtual tenga acceso a Internet sin configurarla como un equipo visible en la red local.</p>
+                <p>De forma predeterminada, las conexiones iniciadas desde fuera no llegan directamente a la invitada. Para publicar un servicio se configura una <em>redirección de puertos</em>: se indica un puerto del anfitrión y se dirige el tráfico recibido en él a la dirección y al puerto de la máquina virtual. La dirección del anfitrión en la que se escucha determina desde dónde se podrá intentar esa conexión. Además, el modo NAT normal suele mantener a cada máquina virtual en su propia red; para que varias invitadas compartan una red NAT, VirtualBox dispone del modo distinto <em>NAT Network</em>.</p>
+                <p><em>Uso habitual:</em> navegar, descargar actualizaciones o instalar programas en una máquina virtual cuando no se necesita que otros equipos de la red local inicien conexiones hacia ella.</p>
+
+                <h4>Adaptador puente</h4>
+                <p>El <em>adaptador puente</em> conecta la interfaz virtual a una interfaz física del anfitrión, como su tarjeta Ethernet o Wi-Fi. La máquina invitada participa en la misma red local que el anfitrión y se presenta como otro dispositivo, con su propia dirección MAC e IP. Normalmente obtiene la IP del servidor DHCP de esa red, por ejemplo del router; también se puede configurar manualmente con una dirección válida para la red.</p>
+                <p>En esta modalidad, los demás dispositivos de la red local pueden comunicarse con la invitada si las rutas, los servicios y los cortafuegos lo permiten. No se aplica el aislamiento de entrada propio del NAT: la máquina virtual queda sometida a las mismas reglas de acceso de la red física que cualquier otro equipo. Por ello, hay que mantenerla protegida y evitar exponer servicios innecesarios. En redes Wi-Fi, redes corporativas o puntos de acceso con restricciones, el puente puede tener limitaciones o no funcionar como se espera; depende del sistema anfitrión y de la infraestructura.</p>
+                <p><em>Uso habitual:</em> probar un servidor o servicio que deba ser accesible desde otros dispositivos de la misma red, siempre con autorización y una configuración segura.</p>
+
+                <h4>Host-only (solo-anfitrión)</h4>
+                <p>El modo <em>Host-only</em> crea una red virtual privada que conecta al anfitrión con las máquinas virtuales asociadas a esa red. VirtualBox crea una interfaz de red en el anfitrión y un conmutador virtual; las invitadas conectadas al mismo conmutador pueden comunicarse entre sí y con el anfitrión. No se conecta por sí sola a una tarjeta física, así que no proporciona acceso a la red local ni a Internet.</p>
+                <p>Se puede activar un servidor DHCP de VirtualBox para asignar direcciones automáticamente a las interfaces de esa red, o configurar las IP manualmente dentro del mismo rango. Si la invitada también necesita Internet, se le puede añadir otro adaptador en modo NAT: uno permite la salida y el otro mantiene la comunicación privada con el anfitrión. En máquinas con más de una interfaz, el sistema invitado decide qué rutas utiliza; conviene comprobar su puerta de enlace para evitar resultados inesperados.</p>
+                <p><em>Uso habitual:</em> administrar una máquina virtual desde el anfitrión, intercambiar tráfico entre invitadas o montar un laboratorio que no deba exponerse directamente a la red física.</p>
+
+                <h4>Red Interna</h4>
+                <p>La <em>Red Interna</em> crea un segmento virtual al que solo se conectan las máquinas virtuales que seleccionan el mismo nombre de red interna. Las invitadas de ese segmento pueden comunicarse entre sí, pero el anfitrión no tiene una interfaz conectada a él y las máquinas no salen a la red física ni a Internet por esa conexión. El nombre funciona como identificador: si dos máquinas usan nombres distintos, estarán en redes internas separadas aunque ambas utilicen este modo.</p>
+                <p>Para que las invitadas se asignen IP automáticamente hay que configurar un servidor DHCP para esa red; si no, se pueden asignar direcciones manualmente, procurando que sean únicas y pertenezcan al mismo rango. Al no tener una conexión directa con el anfitrión, la Red Interna proporciona un aislamiento mayor que Host-only, aunque no sustituye otras medidas de seguridad si se añade una segunda interfaz que sí conecte con el exterior.</p>
+                <p><em>Uso habitual:</em> simular una red aislada de varios equipos —por ejemplo, clientes y un servidor— sin que el anfitrión ni la red física participen en las comunicaciones.</p>
+
+                <h4>Comparación y elección</h4>
+                <div class="table-scroll" role="region" aria-label="Comparación de modos de red de VirtualBox" tabindex="0">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th scope="col">Modo</th>
+                                <th scope="col">Acceso desde la invitada</th>
+                                <th scope="col">Quién puede comunicarse con ella</th>
+                                <th scope="col">Ejemplo de uso</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <th scope="row">NAT</th>
+                                <td>Redes accesibles desde el anfitrión; normalmente, Internet</td>
+                                <td>Por defecto, no se aceptan conexiones iniciadas desde fuera; se pueden habilitar con redirección de puertos</td>
+                                <td>Usar Internet sin ofrecer servicios a la red local</td>
+                            </tr>
+                            <tr>
+                                <th scope="row">Adaptador puente</th>
+                                <td>La misma red local y las redes a las que esta tenga acceso</td>
+                                <td>El anfitrión y otros dispositivos de la red, sujetos a sus reglas de acceso</td>
+                                <td>Probar un servicio accesible desde otros equipos de la LAN</td>
+                            </tr>
+                            <tr>
+                                <th scope="row">Host-only</th>
+                                <td>El anfitrión y las invitadas conectadas a esa red Host-only</td>
+                                <td>El anfitrión y las invitadas de esa red; no la red física por sí sola</td>
+                                <td>Administración y laboratorio privado con acceso desde el anfitrión</td>
+                            </tr>
+                            <tr>
+                                <th scope="row">Red Interna</th>
+                                <td>Solo las invitadas conectadas a la red interna con el mismo nombre</td>
+                                <td>Las invitadas de esa misma red interna</td>
+                                <td>Simular una LAN aislada entre varias máquinas virtuales</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+                <p>Para configurar una interfaz, apaga la máquina virtual, abre <em>Configuración &gt; Red</em>, habilita el adaptador correspondiente y selecciona su modo. En Adaptador puente también se elige la interfaz física; en Red Interna se indica el nombre del segmento. Comprueba después la IP y la conectividad desde el sistema invitado. Si necesitas varios niveles de conectividad, puedes habilitar más de un adaptador, pero cada uno debe pertenecer a la red adecuada y tener una dirección y una ruta coherentes.</p>
+                <p>La <a class="in-text-link" href="https://www.virtualbox.org/manual/ch06.html" target="_blank" rel="noopener noreferrer">documentación oficial de redes de VirtualBox</a> describe estos modos y sus opciones.</p>
+                <details class="activity-panel">
+                    <summary>Tarea 4 - Pruebas de conectividad entre máquinas virtuales</summary>
+                    <p>Crea o utiliza dos máquinas virtuales y comprueba qué equipos pueden alcanzarse mediante <em>ping</em> al cambiar el modo de red. Realiza las pruebas en un entorno autorizado. El modo puente conecta las máquinas invitadas a la red física, así que no lo uses en una red ajena o sin permiso.</p>
+                    <ol>
+                        <li>Apaga ambas máquinas virtuales. En cada una, habilita solo el Adaptador 1 y desactiva los demás adaptadores para que los resultados correspondan al modo que estás probando.</li>
+                        <li>Configura el mismo modo en las dos máquinas. En Adaptador puente, selecciona la interfaz física adecuada; en Host-only, elige la misma red Host-only; en Red Interna, escribe exactamente el mismo nombre de red en ambas. En NAT, deja cada adaptador en NAT normal.</li>
+                        <li>Comprueba las direcciones IP. NAT y Adaptador puente suelen obtenerlas por DHCP. Para Host-only, usa el DHCP de esa red o configura direcciones del mismo rango. En Red Interna, si no has configurado un servidor DHCP, asigna direcciones distintas del mismo rango, por ejemplo <code>192.168.50.10</code> y <code>192.168.50.11</code> con máscara <code>255.255.255.0</code> y sin puerta de enlace.</li>
+                        <li>Desde el sistema anfitrión, identifica la IP del router físico y la IP del anfitrión que usarás como destino: para Host-only, la de la interfaz Host-only; para los demás modos, la de la interfaz física. En cada invitada, identifica la IP de la otra máquina y anota también su puerta de enlace. En NAT, esa puerta de enlace es la del NAT de VirtualBox, no la IP del router físico.</li>
+                        <li>Desde la primera máquina virtual, intenta hacer ping a la IP del router físico, a la IP correspondiente del anfitrión y a la IP de la segunda máquina. Repite desde la segunda máquina virtual hacia el router, el anfitrión y la primera máquina. En cada modo harás seis intentos: dos máquinas de origen por tres destinos.</li>
+                        <li>Repite los pasos con NAT, Adaptador puente, Host-only y Red Interna. En total, registra 24 resultados. Para enviar cuatro solicitudes en Windows usa <code>ping -n 4 DIRECCIÓN_IP</code>; en Linux, usa <code>ping -c 4 DIRECCIÓN_IP</code>.</li>
+                    </ol>
+                    <p>Registra los resultados en una tabla con una fila por modo y máquina de origen, y columnas para el router físico, el anfitrión y la otra máquina virtual. Anota las IP utilizadas y si hubo respuesta, pérdida total o pérdida parcial. Añade también la puerta de enlace de cada invitada para comparar el NAT de VirtualBox con el router físico.</p>
+                    <p>Si hay algún resultado inesperado, refleja los errores en el informe y presenta la solución que has encontrado.</p>
+                    <a class="button button-primary" href="mailto:lydia.garceran@colegiomiralmonte.es?subject=SOM-UT2-Tarea%204%20-%20Conectividad%20de%20red">Enviar actividad por correo</a>
+                </details>
             </section>
 
             <!-- UT 3 -->
@@ -2107,8 +2187,7 @@ volumes:
                 <h2 id="studio-title">Instalación de<br><em>Sistemas Operativos</em></h2>
                 <h3>Objetivos de la unidad:</h3>
                 <ul>
-                    <li>Analizar las funciones de los sistemas operativos</li>
-                    <li>Describir la arquitectura de los sistemas operativos</li>
+                    <li>Analizar y describir las funciones de los sistemas operativos (C</li>
                     <li>Verificar la idoneidad del hardware</li>
                     <li>Seleccionar sistemas operativos y elaborar un plan de instalación adecuado</li>
                     <li>Configurar parámetros básicos de instalación</li>
