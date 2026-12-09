@@ -1222,10 +1222,43 @@ volumes:
         <li><code>list volume</code> permite comprobar el resultado.</li>
     </ol>
     <p>Los pasos anteriores dependen de que exista espacio sin asignar. Una orden como <code>clean</code> elimina la tabla de particiones y debe evitarse en equipos físicos o unidades que contengan datos importantes. DiskPart no debe utilizarse hasta estar completamente seguro del número de disco seleccionado.</p>
-    <p>En Ubuntu, la orden <code>lsblk</code> identifica los discos y sus particiones con nombres como <code>sdb</code>, <code>nvme0n1</code> o <code>vda</code>. Para comprobar el esquema se puede utilizar <code>sudo fdisk -l /dev/NOMBRE_DISCO</code>. Después, <code>sudo fdisk /dev/NOMBRE_DISCO</code> abre un entorno interactivo donde <code>g</code> crea una tabla GPT vacía, <code>n</code> crea una partición, <code>p</code> muestra el esquema, <code>w</code> escribe los cambios y <code>q</code> sale sin escribirlos.</p>
-    <p>Otra opción es <code>sudo parted /dev/NOMBRE_DISCO</code>. Dentro se pueden ejecutar órdenes como <code>mklabel gpt</code>, <code>mkpart primary ext4 1MiB 2GiB</code> y <code>print</code>. Tras confirmar la partición, se crea el sistema de archivos fuera de <code>parted</code>, por ejemplo con <code>sudo mkfs.ext4 /dev/NOMBRE_PARTICION</code>. Finalmente, puede montarse en una carpeta creada previamente:</p>
-    <p><code>sudo mkdir /mnt/practica</code> &nbsp; <code>sudo mount /dev/NOMBRE_PARTICION /mnt/practica</code></p>
-    <p>El montaje permite usar la partición, pero no la hace permanente después de reiniciar. Para un montaje persistente se debe comprobar su UUID con <code>sudo blkid</code> y declararlo con cuidado en <code>/etc/fstab</code>. Un error en este archivo puede impedir el arranque o el montaje completo del sistema.</p>
+    <h4>Gestionar discos y particiones desde Ubuntu</h4>
+    <p>En Ubuntu, cada disco aparece como un dispositivo de bloques. Los nombres habituales son <code>/dev/sda</code> para discos SATA o SCSI, <code>/dev/nvme0n1</code> para NVMe y <code>/dev/vda</code> para discos virtuales. Las particiones llevan un número al final, por ejemplo <code>/dev/sdb1</code>. No supongas que un nombre concreto corresponde al disco de prueba: identifícalo por tamaño, tipo y puntos de montaje antes de modificarlo.</p>
+    <p>Para consultar los discos, particiones, sistemas de archivos y montajes actuales, utiliza:</p>
+    <pre class="code-block"><code>lsblk -o NAME,SIZE,TYPE,FSTYPE,MOUNTPOINTS
+sudo fdisk -l</code></pre>
+    <p><code>lsblk</code> presenta la relación entre cada disco y sus particiones; <code>fdisk -l</code> muestra sus tablas de particiones. Comprueba especialmente que el disco elegido no contiene <code>/</code> ni otras particiones del sistema. En los ejemplos siguientes se utiliza <code>/dev/sdb</code> como disco secundario vacío: sustitúyelo solo por el nombre que hayas verificado.</p>
+    <h4>Crear una tabla GPT y particiones con fdisk</h4>
+    <ol>
+        <li>Abre el editor interactivo sobre el disco secundario: <code>sudo fdisk /dev/sdb</code>.</li>
+        <li>Escribe <code>g</code> para crear una tabla GPT nueva. Esta acción reemplaza la tabla de particiones anterior; úsala únicamente en un disco vacío de prácticas.</li>
+        <li>Escribe <code>n</code> para crear una partición. Acepta el número predeterminado con <kbd>Enter</kbd>, acepta el sector inicial predeterminado y escribe, por ejemplo, <code>+5G</code> para indicar el tamaño. Acepta el sector final predeterminado si quieres utilizar el resto del espacio.</li>
+        <li>Repite <code>n</code> para crear más particiones en el espacio restante. Antes de guardar, usa <code>p</code> para revisar la tabla. Si es correcta, escribe <code>w</code> para guardarla; <code>q</code> sale sin guardar los cambios.</li>
+    </ol>
+    <p>Después de guardar, solicita al sistema que vuelva a leer la tabla y verifica los nombres y tamaños asignados:</p>
+    <pre class="code-block"><code>sudo partprobe /dev/sdb
+lsblk -o NAME,SIZE,TYPE,FSTYPE,MOUNTPOINTS</code></pre>
+    <p>El sistema de archivos se crea sobre una partición, no sobre el disco completo. Por ejemplo, para preparar la primera partición como ext4:</p>
+    <pre class="code-block"><code>sudo mkfs.ext4 /dev/sdb1</code></pre>
+    <p><strong>Atención:</strong> <code>mkfs.ext4</code> elimina los datos que haya en la partición seleccionada. Revisa otra vez el nombre del dispositivo antes de ejecutarlo y no lo uses sobre una partición que contenga información que quieras conservar.</p>
+    <h4>Montar una partición</h4>
+    <p>Linux accede a los archivos de una partición cuando está montada en un directorio. Crea el punto de montaje y monta la partición:</p>
+    <pre class="code-block"><code>sudo mkdir -p /mnt/datos
+sudo mount /dev/sdb1 /mnt/datos
+findmnt /mnt/datos
+df -hT /mnt/datos</code></pre>
+    <p><code>findmnt</code> confirma qué dispositivo está montado en esa ruta; <code>df -hT</code> muestra el espacio disponible y el tipo de sistema de archivos. Este montaje manual se pierde al reiniciar. Para desmontar la partición, sal del directorio si estás trabajando dentro de él y ejecuta <code>sudo umount /mnt/datos</code>.</p>
+    <h4>Configurar un montaje permanente</h4>
+    <p>Para que Ubuntu monte la partición automáticamente al arrancar, utiliza su UUID, que no depende de que el dispositivo se llame <code>/dev/sdb1</code> en cada inicio. Consulta el UUID y guarda una copia del archivo de configuración antes de editarlo:</p>
+    <pre class="code-block"><code>sudo blkid /dev/sdb1
+sudo cp /etc/fstab /etc/fstab.bak
+sudo nano /etc/fstab</code></pre>
+    <p>Añade al final de <code>/etc/fstab</code> una línea con el UUID real que mostró <code>blkid</code> (sin comillas). Por ejemplo:</p>
+    <pre class="code-block"><code>UUID=UUID_REAL /mnt/datos ext4 defaults,nofail 0 2</code></pre>
+    <p>Sustituye <code>UUID_REAL</code> por el identificador completo de tu partición. Guarda el archivo y valida la configuración montando las entradas de <code>fstab</code>; después comprueba el resultado:</p>
+    <pre class="code-block"><code>sudo mount -a
+findmnt /mnt/datos</code></pre>
+    <p>Si <code>mount -a</code> devuelve un error, revisa la ruta, el UUID, el punto de montaje y el tipo de sistema de archivos antes de reiniciar. Una entrada incorrecta puede impedir el montaje o complicar el arranque. La opción <code>nofail</code> permite que el sistema continúe arrancando si ese disco secundario no está disponible.</p>
     <div class="table-scroll" role="region" aria-label="Comparación de herramientas para crear particiones" tabindex="0">
         <table>
             <caption>Herramientas gráficas y de línea de comandos para particionar</caption>
@@ -1280,6 +1313,22 @@ volumes:
         </ol>
         <p>La práctica no debe borrarse ni finaliza hasta haber restaurado o comprobado las instantáneas. Si se eliminan particiones o se pierde acceso a los datos, utiliza únicamente el disco virtual de prueba y documenta qué operación produjo el resultado.</p>
         <a class="button button-primary" href="mailto:lydia.garceran@colegiomiralmonte.es?subject=SSII-UT3-Tarea 5">Enviar actividad por correo</a>
+    </details>
+    <details class="activity-panel">
+        <summary>Tarea 6 - Crear y montar particiones en Ubuntu</summary>
+        <p>Realiza esta práctica en una máquina virtual Ubuntu con un segundo disco virtual vacío. No modifiques el disco donde está instalado Ubuntu. Crea una instantánea antes de empezar y comprueba el nombre y tamaño del disco secundario antes de ejecutar órdenes que lo cambien.</p>
+        <ol>
+            <li>Apaga la máquina virtual, añade desde su configuración un disco virtual nuevo de 16 GB y vuelve a iniciar Ubuntu.</li>
+            <li>Identifica el disco añadido con <code>lsblk -o NAME,SIZE,TYPE,FSTYPE,MOUNTPOINTS</code> y <code>sudo fdisk -l</code>. Anota su nombre y tamaño, y comprueba que no contiene el punto de montaje raíz (<code>/</code>). En los siguientes pasos, sustituye <code>/dev/sdX</code> por el nombre que hayas verificado.</li>
+            <li>Abre <code>sudo fdisk /dev/sdX</code>. Crea una tabla GPT con <code>g</code> y usa <code>n</code> para crear dos particiones: la primera de 4 GB y la segunda con el espacio restante. Usa <code>p</code> para revisar la tabla y <code>w</code> para guardarla. Si algo no coincide, sal con <code>q</code> sin guardar y vuelve a comprobar el disco.</li>
+            <li>Actualiza la información de particiones con <code>sudo partprobe /dev/sdX</code> y confirma con <code>lsblk</code> que aparecen dos particiones nuevas, por ejemplo <code>/dev/sdX1</code> y <code>/dev/sdX2</code>.</li>
+            <li>Prepara ambas particiones como ext4 con <code>sudo mkfs.ext4 /dev/sdX1</code> y <code>sudo mkfs.ext4 /dev/sdX2</code>. Revisa cuidadosamente los dispositivos antes de formatear: este paso borra el contenido de cada partición seleccionada.</li>
+            <li>Crea dos directorios y monta una partición en cada uno: <code>sudo mkdir -p /mnt/datos /mnt/copias</code>, <code>sudo mount /dev/sdX1 /mnt/datos</code> y <code>sudo mount /dev/sdX2 /mnt/copias</code>. Verifica ambos montajes con <code>findmnt</code> y consulta el espacio con <code>df -hT</code>.</li>
+            <li>Configura los dos montajes para que persistan tras reiniciar. Consulta los UUID con <code>sudo blkid</code>, haz una copia de <code>/etc/fstab</code> y añade una línea para cada partición con su UUID, punto de montaje, tipo <code>ext4</code> y opciones <code>defaults,nofail</code>.</li>
+            <li>Ejecuta <code>sudo mount -a</code> para validar el archivo y comprueba que <code>findmnt /mnt/datos</code> y <code>findmnt /mnt/copias</code> muestran las particiones esperadas. Reinicia la máquina y repite la comprobación para demostrar que se montan automáticamente.</li>
+        </ol>
+        <p>Entrega capturas de <code>lsblk</code>, la tabla de <code>fdisk</code>, los montajes antes y después del reinicio y las entradas correspondientes de <code>/etc/fstab</code>. Explica qué diferencias hay entre disco, partición, sistema de archivos y punto de montaje.</p>
+        <a class="button button-primary" href="mailto:lydia.garceran@colegiomiralmonte.es?subject=SSII-UT3-Tarea 6">Enviar actividad por correo</a>
     </details>
 </section>
 

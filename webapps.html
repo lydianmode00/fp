@@ -331,12 +331,45 @@
                     <h3>Objetivos de la unidad:</h3>
                     <ul>
                         <li>Describir diferentes aplicaciones de ofimática web</li>
-                        <li>Instalar una herramienta gestora de archivos</li>
+                        <li>Instalar y configurar Nextcloud en una máquina virtual</li>
                         <li>Crear usuarios y asignar permisos</li>
                         <li>Aplicar criterios de seguridad</li>
                         <li>Usar aplicaciones de forma colaborativa</li>
                     </ul>
-                    <h3></h3>
+                    <h3><em>01.</em> Instalación de Nextcloud</h3>
+                    <p>En esta práctica instalaremos Nextcloud en una máquina virtual con Ubuntu Server. Usaremos el paquete Snap, que simplifica la instalación de sus componentes. La configuración está pensada para acceder desde otro equipo de la misma red local.</p>
+                    <h4>1. Crear la máquina virtual</h4>
+                    <ol>
+                        <li>En VirtualBox, crea una máquina virtual e instala una versión LTS de Ubuntu Server desde su imagen ISO. Como referencia para la práctica, asígnale 2 procesadores, 4 GB de memoria RAM y un disco virtual de al menos 25 GB; ajusta estos valores a los recursos disponibles en el equipo.</li>
+                        <li>Configura el adaptador de red en modo <em>Adaptador puente</em> para que la máquina virtual obtenga una dirección IP de la red local. Si no puedes usar este modo, configura NAT y una regla de reenvío TCP desde el puerto 8080 del equipo anfitrión al puerto 80 de la máquina virtual.</li>
+                        <li>Completa el instalador de Ubuntu Server, crea un usuario y una contraseña para administrar el sistema e inicia sesión en la máquina virtual.</li>
+                    </ol>
+                    <h4>2. Actualizar Ubuntu Server</h4>
+                    <p>En la terminal de Ubuntu, actualiza la lista de paquetes e instala las actualizaciones disponibles:</p>
+                    <pre class="code-block"><code>sudo apt update
+sudo apt upgrade -y</code></pre>
+                    <h4>3. Averiguar la dirección IP</h4>
+                    <p>Consulta la dirección IP que Ubuntu ha recibido en la red local:</p>
+                    <pre class="code-block"><code>hostname -I</code></pre>
+                    <p>Anota la dirección correspondiente a la red local (por ejemplo, <code>192.168.1.50</code>). Si es posible, reserva esa dirección para la máquina virtual en la configuración DHCP del router, para que no cambie.</p>
+                    <h4>4. Instalar Nextcloud</h4>
+                    <p>Instala la versión estable de Nextcloud con Snap. El servicio se inicia automáticamente al terminar la instalación:</p>
+                    <pre class="code-block"><code>sudo snap install nextcloud</code></pre>
+                    <p>Puedes comprobar el estado de los servicios con:</p>
+                    <pre class="code-block"><code>sudo snap services nextcloud</code></pre>
+                    <h4>5. Completar la configuración inicial</h4>
+                    <ol>
+                        <li>Desde el navegador del equipo anfitrión, abre <code>http://IP_VM</code>, sustituyendo <code>IP_VM</code> por la dirección anotada en el paso anterior. Si configuraste NAT, abre <code>http://localhost:8080</code> en el equipo anfitrión (o su IP y el puerto 8080 desde otro equipo).</li>
+                        <li>En la pantalla inicial de Nextcloud, crea la cuenta de administración. Elige una contraseña larga y exclusiva para esta práctica; no uses la contraseña de Ubuntu ni una contraseña personal.</li>
+                        <li>Espera a que termine la configuración y entra en Nextcloud con la cuenta creada.</li>
+                    </ol>
+                    <h4>6. Comprobar el funcionamiento</h4>
+                    <p>Sube un archivo desde <em>Archivos</em> y comprueba que puedes abrirlo. Después, crea otro usuario desde los ajustes de administración y comparte el archivo con esa cuenta para verificar el acceso colaborativo.</p>
+                    <h4>7. Acceso y seguridad</h4>
+                    <p>Si el cortafuegos UFW está activo en Ubuntu, permite el tráfico web HTTP:</p>
+                    <pre class="code-block"><code>sudo ufw status
+sudo ufw allow 80/tcp</code></pre>
+                    <p>Usa esta instalación solo dentro de una red de confianza: no reenvíes puertos del router ni la expongas directamente a Internet. Para ofrecer un servicio público se necesita, entre otras medidas, un dominio, HTTPS correctamente configurado y copias de seguridad periódicas. Consulta la <a class="in-text-link" href="https://github.com/nextcloud-snap/nextcloud-snap/wiki/Install-Nextcloud-snap" target="_blank" rel="noopener noreferrer">guía oficial de instalación de Nextcloud Snap</a> para más información.</p>
                 </section>
 
                 <!-- UT 6 -->
