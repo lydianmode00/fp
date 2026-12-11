@@ -43,6 +43,9 @@ code {
 	font-size: 14px;
 	text-shadow: #382a66c5;
 }
+pre code {
+	padding-left: 0px;
+}
 
 .in-text-link {
 	color: var(--purple);
