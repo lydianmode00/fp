@@ -1354,6 +1354,130 @@ def gestionar_usuarios(request):
             <li>Prueba el comportamiento tanto con una cuenta autorizada como con una cuenta sin el permiso.</li>
         </ol>
     </details>
+    <h3><em>04.</em> Tests unitarios</h3>
+    <p>Una prueba unitaria comprueba de forma automática que una parte concreta del código produce el
+        resultado esperado. Django incluye la clase <code>django.test.TestCase</code>, basada en
+        <code>unittest.TestCase</code>, para crear pruebas que usan una base de datos temporal aislada.
+        Las pruebas se escriben normalmente en el archivo <code>tests.py</code> de la aplicación o dentro
+        de un paquete <code>tests</code>.</p>
+    <p>Cada clase de pruebas debe heredar de <code>TestCase</code>. Los métodos cuyo nombre empieza por
+        <code>test_</code> se ejecutan como pruebas individuales. Django crea una copia vacía de la base
+        de datos para el conjunto de pruebas y realiza una transacción separada para cada método; los
+        datos creados en una prueba no afectan a las demás.</p>
+    <div class="code-block">
+        <p style="font-weight: bold;">tests.py</p>
+        <hr>
+        <pre><code>from django.test import TestCase
+from django.urls import reverse
+from django.contrib.auth.models import User
+
+
+class UsuariosTests(TestCase):
+    def setUp(self):
+        self.usuario = User.objects.create_user(
+            username="ana",
+            password="clave-segura"
+        )
+
+    def test_usuario_puede_iniciar_sesion(self):
+        ha_iniciado_sesion = self.client.login(
+            username="ana",
+            password="clave-segura"
+        )
+        self.assertTrue(ha_iniciado_sesion)</code></pre>
+    </div>
+    <p>El método <code>setUp()</code> prepara los datos comunes antes de cada prueba. El objeto
+        <code>self.client</code>, incluido por <code>TestCase</code>, permite simular peticiones HTTP sin
+        usar un navegador. Con <code>reverse()</code> podemos obtener la URL a partir de su nombre en
+        <code>urls.py</code>, evitando escribir rutas a mano.</p>
+    <p>Las pruebas pueden comprobar respuestas HTTP, redirecciones, plantillas, contexto y contenido.
+        Por ejemplo, podemos crear una vista protegida con <code>@login_required</code> y comprobar que
+        rechaza una petición anónima y permite el acceso después de iniciar sesión:</p>
+    <div class="code-block">
+        <p style="font-weight: bold;">tests.py</p>
+        <hr>
+        <pre><code>class AccesoRestringidoTests(TestCase):
+    def setUp(self):
+        self.usuario = User.objects.create_user(
+            username="ana",
+            password="clave-segura"
+        )
+
+    def test_sin_sesion_redirige_al_acceso(self):
+        respuesta = self.client.get(reverse("mi_perfil"))
+
+        self.assertRedirects(
+            respuesta,
+            f"{reverse('iniciar_sesion')}?next={reverse('mi_perfil')}"
+        )
+
+    def test_usuario_autenticado_puede_acceder(self):
+        self.client.login(username="ana", password="clave-segura")
+        respuesta = self.client.get(reverse("mi_perfil"))
+
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertTemplateUsed(respuesta, "usuarios/mi_perfil.html")</code></pre>
+    </div>
+    <p><code>assertEqual()</code>, <code>assertTrue()</code> y <code>assertRedirects()</code> son algunos
+        métodos de comprobación disponibles en <code>TestCase</code>. Si el valor no cumple la condición,
+        la prueba falla y Django muestra el método y los datos que provocaron el fallo.</p>
+    <h4>Comprobar métodos</h4>
+    <p>Una prueba también puede crear instancias del modelo y comprobar atributos o métodos propios. La
+        base de datos temporal permite verificar operaciones sin modificar los datos reales del proyecto:</p>
+    <div class="code-block">
+        <p style="font-weight: bold;">tests.py</p>
+        <hr>
+        <pre><code>from django.test import TestCase
+from .models import Articulo
+
+
+class ArticuloTests(TestCase):
+    def test_crear_articulo(self):
+        articulo = Articulo.objects.create(
+            titulo="Introducción a Django",
+            publicado=True
+        )
+
+        self.assertEqual(
+            Articulo.objects.count(),
+            1
+        )
+        self.assertTrue(articulo.publicado)
+        self.assertEqual(str(articulo), "Introducción a Django")</code></pre>
+    </div>
+    <h4>Ejecutar las pruebas</h4>
+    <p>Desde la carpeta que contiene <code>manage.py</code> podemos ejecutar todas las pruebas del
+        proyecto:</p>
+    <div class="code-block">
+        <p style="font-weight: bold;">terminal</p>
+        <hr>
+        <pre><code>python manage.py test</code></pre>
+    </div>
+    <p>También podemos probar una aplicación concreta o una clase:</p>
+    <div class="code-block">
+        <p style="font-weight: bold;">terminal</p>
+        <hr>
+        <pre><code>python manage.py test nombre_app
+python manage.py test nombre_app.tests.ArticuloTests
+python manage.py test nombre_app.tests.ArticuloTests.test_crear_articulo</code></pre>
+    </div>
+    <details class="activity-panel">
+        <summary>Tarea 5 - Tests unitarios con TestCase</summary>
+        <ol>
+            <li>Abre <code>tests.py</code> de una aplicación existente y crea una clase que herede de
+                <code>django.test.TestCase</code>.</li>
+            <li>En <code>setUp()</code>, crea un usuario de prueba con
+                <code>User.objects.create_user()</code>.</li>
+            <li>Añade una prueba que compruebe que las credenciales de ese usuario permiten iniciar sesión
+                usando <code>self.client.login()</code>.</li>
+            <li>Añade una prueba para una vista protegida: sin iniciar sesión debe devolver una
+                redirección y, después de iniciar sesión, debe devolver un código 200.</li>
+            <li>Si tu aplicación tiene un modelo, crea una prueba que compruebe su creación y el resultado
+                de uno de sus métodos o atributos.</li>
+            <li>Ejecuta las pruebas con <code>python manage.py test</code> y corrige el código hasta que
+                todas pasen.</li>
+        </ol>
+    </details>
 </section>
 
 <!-- UT 6 -->
